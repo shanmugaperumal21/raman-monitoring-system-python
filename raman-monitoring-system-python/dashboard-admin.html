@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - AuraTrack System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: { 50: '#eff6ff', 100: '#dbeafe', 200: '#bfdbfe', 300: '#93c5fd', 400: '#60a5fa', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8', 800: '#1e40af', 900: '#1e3a8a' }
+                    }
+                }
+            }
+        }
+    </script>
+    <script src="assets/js/theme.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Outfit', sans-serif;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white transition-colors duration-300">
+    <nav
+        class="flex justify-between items-center p-6 bg-white dark:bg-slate-800 shadow-sm border-b border-slate-200 dark:border-slate-700">
+        <div class="text-2xl font-bold text-primary-600 dark:text-primary-400">AuraTrack System <span
+                class="text-sm text-slate-500 dark:text-slate-400 font-normal">|
+                Admin Portal</span></div>
+        <div class="flex items-center gap-4">
+            <button onclick="toggleTheme()"
+                class="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 transition text-slate-600 dark:text-slate-300">
+                <svg class="w-6 h-6 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z">
+                    </path>
+                </svg>
+                <svg class="w-6 h-6 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z">
+                    </path>
+                </svg>
+            </button>
+            <button onclick="logout()"
+                class="px-4 py-2 bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30 transition font-medium">Logout</button>
+        </div>
+    </nav>
+
+    <div class="container mx-auto mt-8 px-4">
+        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+            <h3 class="text-2xl font-bold mb-6 text-slate-800 dark:text-slate-100">User Management</h3>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr
+                            class="text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700 text-sm uppercase tracking-wider">
+                            <th class="p-4 font-medium">ID</th>
+                            <th class="p-4 font-medium">Name</th>
+                            <th class="p-4 font-medium">Email</th>
+                            <th class="p-4 font-medium">Role</th>
+                            <th class="p-4 font-medium">Assigned Doctor</th>
+                            <th class="p-4 font-medium">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="userTableBody"
+                        class="text-slate-700 dark:text-slate-300 divide-y divide-slate-200 dark:divide-slate-700">
+                        <!-- Users loaded here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Assign Doctor Modal -->
+    <div id="assignModal"
+        class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden flex items-center justify-center z-50">
+        <div
+            class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 w-96 shadow-2xl">
+            <h3 class="text-xl font-bold mb-4 text-slate-900 dark:text-white">Assign Doctor</h3>
+            <input type="hidden" id="assignPatientId">
+            <select id="doctorSelect"
+                class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg p-2.5 text-slate-900 dark:text-white mb-6 focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition">
+                <!-- Doctors loaded here -->
+            </select>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeModal()"
+                    class="px-4 py-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 font-medium transition">Cancel</button>
+                <button onclick="confirmAssign()"
+                    class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition font-medium shadow-lg shadow-primary-500/30">Assign</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/js/app.js"></script>
+    <script>
+        const user = checkAuth();
+        if (user.role !== 'admin') window.location.href = 'login.html';
+
+        let doctors = [];
+
+        async function loadUsers() {
+            const res = await apiCall('admin?action=get_users');
+            const tbody = document.getElementById('userTableBody');
+            tbody.innerHTML = '';
+
+            if (res.success) {
+                res.users.forEach(u => {
+                    const isPatient = u.role === 'patient';
+                    const doctorName = u.doctor_id ? (doctors.find(d => d.id == u.doctor_id)?.name || 'Unknown') : 'None';
+
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition">
+                            <td class="p-4 text-sm text-slate-500 dark:text-slate-400">#${u.id}</td>
+                            <td class="p-4 font-semibold text-slate-900 dark:text-white">${u.name}</td>
+                            <td class="p-4 text-slate-600 dark:text-slate-300">${u.email}</td>
+                            <td class="p-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium ${getRoleColor(u.role)}">${u.role.toUpperCase()}</span></td>
+                            <td class="p-4 text-slate-600 dark:text-slate-300">${isPatient ? (u.doctor_id ? doctorName : '<button onclick="openAssignModal(' + u.id + ')" class="text-primary-600 dark:text-primary-400 hover:underline font-medium">Assign Doctor</button>') : '-'}</td>
+                            <td class="p-4">
+                                <button onclick="deleteUser(${u.id})" class="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 font-medium transition">Delete</button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            }
+        }
+
+        async function loadDoctors() {
+            const res = await apiCall('admin?action=get_doctors');
+            if (res.success) {
+                doctors = res.doctors;
+                const select = document.getElementById('doctorSelect');
+                select.innerHTML = '';
+                doctors.forEach(d => {
+                    select.innerHTML += `<option value="${d.id}">${d.name}</option>`;
+                });
+            }
+        }
+
+        function getRoleColor(role) {
+            if (role === 'admin') return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400';
+            if (role === 'doctor') return 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400';
+            return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400';
+        }
+
+        function openAssignModal(patientId) {
+            document.getElementById('assignPatientId').value = patientId;
+            document.getElementById('assignModal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('assignModal').classList.add('hidden');
+        }
+
+        async function confirmAssign() {
+            const patientId = document.getElementById('assignPatientId').value;
+            const doctorId = document.getElementById('doctorSelect').value;
+
+            const res = await apiCall('admin?action=assign_doctor', 'POST', { patient_id: patientId, doctor_id: doctorId });
+            if (res.success) {
+                closeModal();
+                loadUsers();
+            } else {
+                alert(res.message);
+            }
+        }
+
+        async function deleteUser(id) {
+            if (!confirm('Are you sure?')) return;
+            const res = await apiCall('admin?action=delete_user', 'POST', { id });
+            if (res.success) loadUsers();
+            else alert(res.message);
+        }
+
+        loadDoctors().then(loadUsers);
+    </script>
+</body>
+
+</html>
